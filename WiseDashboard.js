@@ -1,21 +1,130 @@
-// WiseDashboard Public v1.0.0 — Scriptable / iOS
+// WiseDashboard Public v1.1.0 — Scriptable / iOS
 // SPDX-License-Identifier: GPL-3.0-only
 // Run in app to configure. Add a medium or large Scriptable widget.
 const KEY = 'wise.dashboard.public.v1';
 const TOKEN = KEY + '.mesh.token';
 const CACHE = KEY + '.mesh.cache';
 const MARK_CACHE=KEY+'.mesh.marks.v1';
-const SUBJECTS=['Русский','Профмат','Информатика'];
-const EXAM_DATES=['2027-06-04','2027-06-07','2027-06-18'];
-const defaults = { exams:EXAM_DATES, scores:[null,null,null], person:'', role:'student' };
+const CATALOG={
+ russian:{name:'Русский язык',short:'Русский',max:100},
+ math_profile:{name:'Математика (профиль)',short:'Профмат',max:100},
+ math_basic:{name:'Математика (база)',short:'Баз. мат',max:5},
+ informatics:{name:'Информатика',short:'Информатика',max:100},
+ physics:{name:'Физика',short:'Физика',max:100},
+ chemistry:{name:'Химия',short:'Химия',max:100},
+ biology:{name:'Биология',short:'Биология',max:100},
+ history:{name:'История',short:'История',max:100},
+ social:{name:'Обществознание',short:'Общество',max:100},
+ literature:{name:'Литература',short:'Литература',max:100},
+ geography:{name:'География',short:'География',max:100},
+ foreign:{name:'Иностранный язык',short:'Иностр. яз.',max:100}
+};
+const DEFAULT_IDS=['russian','math_profile','informatics'];
+const FALLBACK_SCHEDULE={"year":2027,"status":"draft","updated":"2026-12-03","source":"https://edu.gov.ru/press/12259/sergey-kravcov-proekty-grafika-provedeniya-ekzamenov-pozvolyayut-uchenikam-spokoyno-i-kachestvenno-podgotovitsya-k-nim","dates":{"russian":["2027-06-04"],"math_profile":["2027-06-07"],"math_basic":["2027-06-07"],"informatics":["2027-06-18","2027-06-19"],"physics":["2027-06-10"],"chemistry":["2027-06-01"],"biology":["2027-06-15"],"history":["2027-06-01"],"social":["2027-06-10"],"literature":["2027-06-01"],"geography":["2027-06-15"],"foreign":["2027-06-15"],"foreign_oral":["2027-06-18","2027-06-19"]}};
+const EGE_CACHE=KEY+'.ege.schedule.2027';
+const EGE_URL='https://raw.githubusercontent.com/wiseakk/MESh-widget/main/data/ege-2027.json';
+const defaults={person:'',role:'student'};
 const C = { white:'#F7F1FF', muted:'#ADA3C4', accent:'#C3A6FF', green:'#7BE4A9', red:'#FF909D', yellow:'#F2C879', panel:'#20192F', border:'#493461' };
 function read(k, fallback) { try { return JSON.parse(Keychain.get(k)); } catch (_) { return fallback; } }
-const old=read(KEY,{});
-let cfg = {...defaults,...old};
+const old=read(KEY,{})||{};
+let cfg={...defaults,...old};
 function validDate(x){return typeof x==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(x)&&Number.isFinite(Date.parse(x))&&new Date(x).toISOString().slice(0,10)===x;}
-cfg.exams=EXAM_DATES.map((d,i)=>validDate(old.exams?.[i])?old.exams[i]:i===0&&validDate(old.exam)?old.exam:d);
-cfg.scores=SUBJECTS.map((_,i)=>Number.isInteger(old.scores?.[i])&&old.scores[i]>=0&&old.scores[i]<=100?old.scores[i]:null);
-delete cfg.exam;
+function known(id){return typeof id==='string'&&Object.prototype.hasOwnProperty.call(CATALOG,id);}
+function selection(ids){
+ const out=[];
+ for(const id of Array.isArray(ids)?ids:[]){
+  if(!known(id)||out.includes(id))continue;
+  if(id.startsWith('math_')&&out.some(x=>x.startsWith('math_')))continue;
+  out.push(id);if(out.length===4)break;
+ }
+ return out.length?out:DEFAULT_IDS.slice();
+}
+function validScore(id,x){return Number.isInteger(x)&&x<=(CATALOG[id]?.max??0)&&x>=(id==='math_basic'?2:0);}
+function migrate(o){
+ const selected=selection(o.selected),scores={},overrides={};
+ for(const id of Object.keys(CATALOG)){
+  const i=DEFAULT_IDS.indexOf(id);
+  const x=o.scoreById?.[id]??(i>=0?o.scores?.[i]:null);
+  if(validScore(id,x))scores[id]=x;
+ }
+ for(const id of [...Object.keys(CATALOG),'foreign_oral']){
+  const i=DEFAULT_IDS.indexOf(id), legacy=i>=0?(o.exams?.[i]??(i===0?o.exam:null)):null;
+  const x=o.dateOverrides?.[id]??(validDate(legacy)&&legacy!==FALLBACK_SCHEDULE.dates[id][0]?legacy:null);
+  if(validDate(x))overrides[id]=x;
+ }
+ return {selected,scoreById:scores,dateOverrides:overrides};
+}
+Object.assign(cfg,migrate(old));delete cfg.exams;delete cfg.scores;delete cfg.exam;
+function validateSchedule(s){
+ if(s?.year!==2027||!['draft','official'].includes(s.status)||!s.dates)return false;
+ return Object.keys(FALLBACK_SCHEDULE.dates).every(id=>{
+  const ds=s.dates[id];
+  return Array.isArray(ds)&&ds.length>=1&&ds.length<=8&&ds.every(d=>validDate(d)&&d.startsWith('2027-'))&&new Set(ds).size===ds.length;
+ });
+}
+let cachedEge=read(EGE_CACHE,null);
+let ege=validateSchedule(cachedEge?.data)?cachedEge.data:FALLBACK_SCHEDULE;
+async function syncEge(force=false){
+ const now=Date.now();
+ if(!force&&cachedEge?.checked&&now-cachedEge.checked<24*3600000)return false;
+ try{
+  const req=new Request(EGE_URL);req.timeoutInterval=5;
+  const data=await req.loadJSON();
+  if(req.response?.statusCode!==200||!validateSchedule(data))throw Error('Invalid EGE schedule');
+  ege=data;cachedEge={data,checked:now};Keychain.set(EGE_CACHE,JSON.stringify(cachedEge));return true;
+ }catch(_){return false;}
+}
+function optionsFor(id){return ege.dates[id].slice().sort();}
+function dateFor(id){return cfg.dateOverrides[id]??optionsFor(id)[0];}
+function examInfo(id,today=moscowDay()){
+ const primary=dateFor(id);
+ if(id==='foreign'&&today>primary)return {date:dateFor('foreign_oral'),oral:true};
+ return {date:primary,oral:false};
+}
+function totalLabel(){
+ const ids=cfg.selected.filter(id=>CATALOG[id].max===100), max=ids.length*100;
+ return max?(ids.every(id=>cfg.scoreById[id]!=null)?ids.reduce((sum,id)=>sum+cfg.scoreById[id],0):'—')+'/'+max:'';
+}
+async function chooseSubjects(){
+ let selected=cfg.selected.slice();
+ const ids=Object.keys(CATALOG);
+ while(true){
+  const a=new Alert();a.title='Предметы ЕГЭ ('+selected.length+'/4)';
+  a.message='Нажимай на предметы, чтобы добавить или убрать. Базовая и профильная математика взаимоисключающие.';
+  for(const id of ids)a.addAction((selected.includes(id)?'✓ ':'+ ')+CATALOG[id].name);
+  a.addAction('Сохранить выбор');a.addCancelAction('Отмена');
+  const n=await a.presentSheet();if(n===-1)return;
+  if(n===ids.length){if(!selected.length){await notice('Выбери хотя бы один предмет.');continue;}cfg.selected=selected;save();return;}
+  const id=ids[n];if(!id)continue;
+  if(selected.includes(id)){selected=selected.filter(x=>x!==id);continue;}
+  const next=selected.filter(x=>!(id.startsWith('math_')&&x.startsWith('math_')));
+  if(next.length===4){await notice('Максимум четыре предмета. Сначала убери один.');continue;}
+  selected=[...next,id];
+ }
+}
+async function editScores(){
+ const ids=cfg.selected;
+ const v=await fields('Баллы','Тестовые баллы 0–100; база — оценка 2–5. Пустое поле = нет результата.',ids.map(id=>[CATALOG[id].name,cfg.scoreById[id]]));
+ if(!v)return;
+ if(v.some((x,i)=>x!==''&&(!/^\d{1,3}$/.test(x)||!validScore(ids[i],Number(x))))){await notice('Проверь диапазон баллов.');return;}
+ ids.forEach((id,i)=>{if(v[i]==='')delete cfg.scoreById[id];else cfg.scoreById[id]=Number(v[i]);});save();
+}
+async function editDates(){
+ const ids=cfg.selected.flatMap(id=>id==='foreign'?[id,'foreign_oral']:[id]);
+ const name=id=>id==='foreign_oral'?'Иностранный (устная часть)':id==='foreign'?'Иностранный (письменная часть)':CATALOG[id].name;
+ const a=new Alert();a.title='Даты ЕГЭ '+ege.year;a.message=(ege.status==='draft'?'Проект расписания':'Утверждённое расписание')+'\n'+ids.map(id=>name(id)+': '+optionsFor(id).map(dateLabel).join(' / ')+(cfg.dateOverrides[id]?' (вручную: '+dateLabel(cfg.dateOverrides[id])+')':'')).join('\n');
+ ids.forEach(id=>a.addAction(name(id)));a.addAction('Сбросить ручные даты');a.addCancelAction('Закрыть');
+ const n=await a.presentSheet();if(n===-1)return;
+ if(n===ids.length){for(const id of ids)delete cfg.dateOverrides[id];save();return;}
+ const id=ids[n];if(!id)return;
+ const opts=optionsFor(id),b=new Alert();b.title=name(id);b.message='Авто = первая дата по опубликованному расписанию. Выбери назначенный день или введи свою дату.';
+ b.addAction('Авто');opts.forEach(d=>b.addAction(d));b.addAction('Своя дата');b.addCancelAction('Отмена');
+ const j=await b.presentSheet();if(j===-1)return;
+ if(j===0)delete cfg.dateOverrides[id];
+ else if(j<=opts.length)cfg.dateOverrides[id]=opts[j-1];
+ else{const v=await fields(name(id),'ГГГГ-ММ-ДД',[[name(id),dateFor(id)]]);if(!v)return;if(!validDate(v[0])){await notice('Некорректная дата.');return;}cfg.dateOverrides[id]=v[0];}
+ save();
+}
 function save(){ Keychain.set(KEY,JSON.stringify(cfg)); }
 function getToken(){ return Keychain.contains(TOKEN)?Keychain.get(TOKEN):''; }
 async function fields(title,message,items){
@@ -27,14 +136,17 @@ async function fields(title,message,items){
 }
 async function notice(message){const a=new Alert();a.title='WiseDashboard';a.message=message;a.addAction('OK');await a.presentAlert();}
 async function menu(){
+  await syncEge();
   while(true){
-    const a=new Alert();a.title='WiseDashboard';a.message='Public v1.0.0 · данные хранятся на iPhone';
-    ['Предпросмотр','Баллы пробников','Даты ЕГЭ','Войти в МЭШ · Mos ID','Отключить МЭШ','Проверить МЭШ / продолжить вход'].forEach(x=>a.addAction(x));a.addCancelAction('Закрыть');
+    const a=new Alert();a.title='WiseDashboard';a.message='Public v1.1.0 · данные хранятся на iPhone';
+    ['Предпросмотр','Предметы ЕГЭ ('+cfg.selected.length+'/4)','Баллы пробников','Даты ЕГЭ','Обновить даты ЕГЭ','Войти в МЭШ · Mos ID','Отключить МЭШ','Проверить МЭШ / продолжить вход'].forEach(x=>a.addAction(x));a.addCancelAction('Закрыть');
     const n=await a.presentSheet();if(n===-1)return false;if(n===0)return true;
-    if(n===1){const v=await fields('Баллы','Тестовые баллы 0–100. Пустое поле = нет результата.', SUBJECTS.map((x,i)=>[x,cfg.scores[i]]));if(v){if(v.some(x=>x!==''&&(!/^\d{1,3}$/.test(x)||Number(x)>100))){await notice('Введите целые числа от 0 до 100.');continue;}cfg.scores=v.map(x=>x===''?null:Number(x));save();}}
-    if(n===2){const v=await fields('Даты ЕГЭ','ГГГГ-ММ-ДД. Информатика по проекту 18 или 19 июня.',SUBJECTS.map((x,i)=>[x,cfg.exams[i]]));if(v){if(v.some(x=>!validDate(x))){await notice('Некорректная дата.');continue;}cfg.exams=v;save();}}
-    if(n===3||n===5){meshTrace=[];traceEnabled=true;try{if(n===3)await qrLogin();else {const saved=read(SESSION,null);if(!saved)throw Error('Сначала войди в МЭШ');await finishMeshLogin(saved);}}catch(e){const a=new Alert();a.title='Ошибка МЭШ · Public v1.0.0';a.message='Вход не завершён. '+safeError(e)+'\n\n'+meshTrace.slice(-7).join('\n');a.addAction('Копировать диагностику');a.addCancelAction('Закрыть');if(await a.presentAlert()===0)Pasteboard.copyString('WiseDashboard Public v1.0.0\n'+safeError(e)+'\n'+meshTrace.join('\n'));}finally{traceEnabled=false;}}
-    if(n===4){for(const k of [TOKEN,CACHE,MARK_CACHE,SESSION])if(Keychain.contains(k))Keychain.remove(k);cfg.person='';save();await notice('Локальная сессия удалена.');}
+    if(n===1)await chooseSubjects();
+    if(n===2)await editScores();
+    if(n===3)await editDates();
+    if(n===4){const ok=await syncEge(true);await notice(ok?'Даты загружены. '+(ege.status==='draft'?'Проект расписания.':'Утверждённое расписание.'):'Не удалось загрузить. Используются сохранённые или встроенные даты.');}
+    if(n===5||n===7){meshTrace=[];traceEnabled=true;try{if(n===5)await qrLogin();else {const saved=read(SESSION,null);if(!saved)throw Error('Сначала войди в МЭШ');await finishMeshLogin(saved);}}catch(e){const a=new Alert();a.title='Ошибка МЭШ · Public v1.1.0';a.message='Вход не завершён. '+safeError(e)+'\n\n'+meshTrace.slice(-7).join('\n');a.addAction('Копировать диагностику');a.addCancelAction('Закрыть');if(await a.presentAlert()===0)Pasteboard.copyString('WiseDashboard Public v1.1.0\n'+safeError(e)+'\n'+meshTrace.join('\n'));}finally{traceEnabled=false;}}
+    if(n===6){for(const k of [TOKEN,CACHE,MARK_CACHE,SESSION])if(Keychain.contains(k))Keychain.remove(k);cfg.person='';save();await notice('Локальная сессия удалена.');}
   }
 }
 function moscowDay(date=new Date(),plus=0){return new Date(date.getTime()+3*3600000+plus*86400000).toISOString().slice(0,10);}
@@ -182,12 +294,12 @@ function symbol(parent,name,w,h,color=C.accent,opacity=1){
 }
 function glyph(parent,name,size){if(symbol(parent,name,size,size))parent.addSpacer(3);}
 // Only the small decorative symbols are images; all ordinary text is native.
-function scoreBar(parent,score,wide){
+function scoreBar(parent,score,wide,four=false){
   const r=row(parent);const count=10;
   const filled=score==null?0:Math.round(score/10);
   for(let i=0;i<count;i++){
-    if(i)r.addSpacer(1.3);
-    if(!symbol(r,i<filled?'capsule.fill':'capsule',wide?6.2:5.7,4.2,C.accent,i<filled?1:0.38))text(r,i<filled?'▪':'▫',5,C.accent);
+    if(i)r.addSpacer(four?0.8:1.3);
+    if(!symbol(r,i<filled?'capsule.fill':'capsule',four?4.6:wide?6.2:5.7,4.2,C.accent,i<filled?1:0.38))text(r,i<filled?'▪':'▫',5,C.accent);
   }
   r.addSpacer();
 }
@@ -282,28 +394,29 @@ function marksPanel(parent,data,compact=false){
 
 }
 function examsPanel(parent,width,large,pad){
-  const total=cfg.scores.every(x=>x!==null)?cfg.scores.reduce((a,b)=>a+b,0)+'/300':'—/300';
-  label(parent,'ЕГЭ 2027',total,large);parent.addSpacer(large?4:1);
-  const r=row(parent),cw=Math.floor((width-2*(pad+1)-12)/3);
-  for(let i=0;i<3;i++){
-    if(i)r.addSpacer(6);
+  const ids=cfg.selected,four=ids.length===4,gap=four?4:6;
+  label(parent,'ЕГЭ '+ege.year+(ege.status==='draft'?' · проект':''),totalLabel(),large);parent.addSpacer(large?4:1);
+  const r=row(parent),cw=Math.floor((width-2*(pad+1)-gap*(ids.length-1))/ids.length);
+  for(const [i,id] of ids.entries()){
+    if(i)r.addSpacer(gap);
     const p=r.addStack();p.layoutVertically();p.size=new Size(cw,0);p.spacing=0;
-    text(p,SUBJECTS[i],large?11:9,C.muted,'medium');
-    const n=row(p),d=daysLeft(cfg.exams[i]);text(n,d>=0?String(d):'—',large?26:19,C.white,'number');n.addSpacer(3);text(n,d<0?'прошёл':'дн.',large?11:9,C.muted,'medium');n.addSpacer();
-    text(p,dateLabel(cfg.exams[i])+' / '+(cfg.scores[i]??'—')+'/100',large?10:8,C.accent,'medium');
-    if(!isPlain()){p.addSpacer(1);scoreBar(p,cfg.scores[i],large);}
+    const sub=CATALOG[id],info=examInfo(id),d=daysLeft(info.date),score=cfg.scoreById[id]??null;
+    text(p,sub.short,large&&!four?11:9,C.muted,'medium');
+    const n=row(p);text(n,d>=0?String(d):'—',large?(four?22:26):(four?17:19),C.white,'number');n.addSpacer(2);text(n,d<0?'прошёл':'дн.',four?8:large?11:9,C.muted,'medium');n.addSpacer();
+    text(p,dateLabel(info.date)+(info.oral?' уст.':'')+' / '+(score??'—')+'/'+sub.max,large&&!four?10:8,C.accent,'medium');
+    if(!isPlain()&&sub.max===100){p.addSpacer(1);scoreBar(p,score,large,four);}
   }
 }
 async function build(family){
   // Authenticated requests stay sequential, as in v2.5.
-  const lessons=await mesh();const marks=await dailyMarks();
+  const egeTask=syncEge();const lessons=await mesh();const marks=await dailyMarks();await egeTask;
   const w=new ListWidget();
   const g=new LinearGradient();g.colors=[new Color('#100D19'),new Color('#21152E'),new Color('#100D19')];g.locations=[0,.55,1];g.startPoint=new Point(0,0);g.endPoint=new Point(1,1);w.backgroundGradient=g;
   w.setPadding(3,9,3,9);w.spacing=0;w.refreshAfterDate=new Date(Date.now()+15*60000);w.url='scriptable:///run?scriptName='+encodeURIComponent(Script.name());
   const screen=Device.screenSize(),sw=Math.min(screen.width,screen.height),total=sw<=375?292:sw<=390?310:322;
   if(family==='small'){
-    const p=section(w,0,0,3);label(p,'ЕГЭ 2027');p.addSpacer(4);
-    for(let i=0;i<3;i++){const r=row(p);text(r,SUBJECTS[i],10,C.muted,'medium');r.addSpacer();text(r,countdown(cfg.exams[i]),15,C.white,'number');p.addSpacer(3);}
+    const p=section(w,0,0,3);label(p,'ЕГЭ '+ege.year+(ege.status==='draft'?' · проект':''));p.addSpacer(3);
+    for(const id of cfg.selected){const r=row(p);text(r,CATALOG[id].short,10,C.muted,'medium');r.addSpacer();text(r,countdown(examInfo(id).date),cfg.selected.length===4?13:15,C.white,'number');p.addSpacer(3);}
     p.addSpacer();text(p,marks.note?'МЭШ: '+marks.note:'Оценок сегодня: '+marks.marks.length,9,C.accent,'bold');return w;
   }
   const large=family==='large',pad=large?5:3;
