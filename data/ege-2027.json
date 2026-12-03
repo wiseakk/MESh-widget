@@ -1,0 +1,49 @@
+{
+  "year": 2027,
+  "status": "draft",
+  "updated": "2026-12-03",
+  "source": "https://edu.gov.ru/press/12259/sergey-kravcov-proekty-grafika-provedeniya-ekzamenov-pozvolyayut-uchenikam-spokoyno-i-kachestvenno-podgotovitsya-k-nim",
+  "dates": {
+    "russian": [
+      "2027-06-04"
+    ],
+    "math_profile": [
+      "2027-06-07"
+    ],
+    "math_basic": [
+      "2027-06-07"
+    ],
+    "informatics": [
+      "2027-06-18",
+      "2027-06-19"
+    ],
+    "physics": [
+      "2027-06-10"
+    ],
+    "chemistry": [
+      "2027-06-01"
+    ],
+    "biology": [
+      "2027-06-15"
+    ],
+    "history": [
+      "2027-06-01"
+    ],
+    "social": [
+      "2027-06-10"
+    ],
+    "literature": [
+      "2027-06-01"
+    ],
+    "geography": [
+      "2027-06-15"
+    ],
+    "foreign": [
+      "2027-06-15"
+    ],
+    "foreign_oral": [
+      "2027-06-18",
+      "2027-06-19"
+    ]
+  }
+}
