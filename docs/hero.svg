@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="300" viewBox="0 0 1100 300" role="img" aria-labelledby="title desc">
+<title id="title">MESh-widget</title><desc id="desc">Your school day at a glance. Native iOS dashboard for Scriptable.</desc>
+<defs><linearGradient id="bg" x2="1" y2="1"><stop stop-color="#161020"/><stop offset="1" stop-color="#231638"/></linearGradient><radialGradient id="glow"><stop stop-color="#9463ec" stop-opacity=".28"/><stop offset="1" stop-color="#9463ec" stop-opacity="0"/></radialGradient><pattern id="grid" width="32" height="32" patternUnits="userSpaceOnUse"><path d="M32 0H0V32" fill="none" stroke="#c3a6ff" stroke-opacity=".055"/></pattern></defs>
+<rect width="1100" height="300" rx="26" fill="url(#bg)"/><rect width="1100" height="300" rx="26" fill="url(#grid)"/><ellipse cx="898" cy="142" rx="260" ry="152" fill="url(#glow)"/>
+<g font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Arial,sans-serif">
+<rect x="44" y="34" width="168" height="30" rx="15" fill="#36264e" stroke="#664d8d"/><circle cx="60" cy="49" r="4" fill="#8de3ae"/><text x="73" y="53" font-size="12" font-weight="600" letter-spacing="1.2" fill="#dfceff">NATIVE iOS WIDGET</text>
+<text x="42" y="126" font-size="69" font-weight="750" letter-spacing="-2.5" fill="#f8f2ff">MESh<tspan fill="#bd9bfa">-widget</tspan></text>
+<text x="45" y="170" font-size="24" font-weight="500" fill="#ddd0f4">Your school day at a glance.</text>
+<text x="46" y="204" font-size="16" fill="#a99abf">Schedule · Grades · Exam countdowns</text>
+<path d="M46 229H548" stroke="#493763"/><text x="46" y="255" fill="#bba9d5" font-size="13" letter-spacing="1.4">SCRIPTABLE   /   OPEN SOURCE   /   NO SERVER</text>
+<g transform="translate(656 37)">
+<rect width="400" height="226" rx="25" fill="#140f20" stroke="#634c85" stroke-width="1.4"/>
+<rect x="13" y="13" width="374" height="100" rx="14" fill="#261b38" stroke="#4d3967"/>
+<text x="26" y="35" font-size="12" font-weight="700" fill="#c6a9ff" letter-spacing=".8">01  /  EXAM PREP</text><text x="373" y="35" text-anchor="end" font-size="12" fill="#b6a6d0">1–4 SUBJECTS</text>
+<g fill="#eae1fa"><text x="26" y="56" font-size="11">Russian</text><text x="119" y="56" font-size="11">Math</text><text x="211" y="56" font-size="11">Informatics</text><text x="304" y="56" font-size="11">Physics</text></g>
+<g font-weight="700" font-size="29" fill="#f6efff"><text x="26" y="86">183</text><text x="119" y="86">186</text><text x="211" y="86">197</text><text x="304" y="86">189</text></g>
+<rect x="26" y="96" width="68" height="4" rx="2" fill="#503b6d"/><rect x="26" y="96" width="42" height="4" rx="2" fill="#bd9bfa"/><rect x="119" y="96" width="68" height="4" rx="2" fill="#503b6d"/><rect x="119" y="96" width="50" height="4" rx="2" fill="#bd9bfa"/><rect x="211" y="96" width="68" height="4" rx="2" fill="#503b6d"/><rect x="211" y="96" width="59" height="4" rx="2" fill="#bd9bfa"/><rect x="304" y="96" width="68" height="4" rx="2" fill="#503b6d"/><rect x="304" y="96" width="46" height="4" rx="2" fill="#bd9bfa"/>
+<rect x="13" y="124" width="228" height="89" rx="14" fill="#261b38" stroke="#4d3967"/><text x="26" y="146" font-size="12" font-weight="700" fill="#c6a9ff" letter-spacing=".7">02  /  TIMETABLE</text>
+<circle cx="30" cy="164" r="3" fill="#8de3ae"/><text x="41" y="168" fill="#8de3ae" font-size="12">08:30</text><text x="92" y="168" fill="#f0e8ff" font-size="12">Informatics</text><text x="226" y="168" text-anchor="end" fill="#a99abf" font-size="11">308</text>
+<text x="41" y="186" fill="#bfa6ee" font-size="12">09:35</text><text x="92" y="186" fill="#eae1fa" font-size="12">Math</text><text x="226" y="186" text-anchor="end" fill="#a99abf" font-size="11">222</text>
+<text x="41" y="204" fill="#bfa6ee" font-size="12">10:40</text><text x="92" y="204" fill="#eae1fa" font-size="12">Physics</text><text x="226" y="204" text-anchor="end" fill="#a99abf" font-size="11">217</text>
+<rect x="250" y="124" width="137" height="89" rx="14" fill="#261b38" stroke="#4d3967"/><text x="263" y="146" font-size="12" font-weight="700" fill="#c6a9ff" letter-spacing=".7">03  /  GRADES</text>
+<text x="263" y="169" fill="#eae1fa" font-size="12">English</text><circle cx="369" cy="165" r="8" fill="#8de3ae"/><text x="369" y="169" font-size="11" font-weight="700" text-anchor="middle" fill="#16261c">5</text>
+<text x="263" y="190" fill="#eae1fa" font-size="12">Social studies</text><circle cx="369" cy="186" r="8" fill="#bd9bfa"/><text x="369" y="190" font-size="11" font-weight="700" text-anchor="middle" fill="#241733">4</text>
+</g></g><rect x=".75" y=".75" width="1098.5" height="298.5" rx="25" fill="none" stroke="#4d386b" stroke-width="1.5"/></svg>

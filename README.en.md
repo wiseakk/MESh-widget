@@ -1,0 +1,63 @@
+<div align="center">
+
+<img src="docs/hero.svg" width="100%" alt="MESh-widget — Your school day at a glance"/>
+
+[![iOS](https://img.shields.io/badge/iOS-Scriptable-9d7bfa?style=flat-square&logo=apple&logoColor=white)](https://scriptable.app/)
+[![License](https://img.shields.io/badge/License-GPL--3.0-9d7bfa?style=flat-square)](LICENSE)
+
+**[Install](#installation) · [Video tutorial ↗](https://youtube.com/shorts/kM2mOoYIf8g?feature=share) · [Русский](README.md)**
+
+A native iOS widget for Scriptable that combines the Moscow Electronic School (MESh) diary with Unified State Exam (USE) preparation. No dedicated server required.
+
+</div>
+
+<div align="center">
+<img src="docs/widget-preview.webp" width="480" alt="Actual MESh-widget on an iPhone home screen"/>
+<br/>
+<sub>Actual medium widget · v1.1.0</sub>
+</div>
+
+## Features
+
+| Exam preparation | School diary | Design |
+| --- | --- | --- |
+| Select 1–4 subjects | Timetable and classrooms | Native iOS typography |
+| Exam dates and countdowns | Current and upcoming lessons | Purple cards and SF Symbols |
+| Mock exam scores and progress | Bell countdown and daily grades | Small, medium and large widgets |
+
+## Installation
+
+[![Watch tutorial](https://img.shields.io/badge/YouTube-Watch_tutorial-FF0033?style=for-the-badge&logo=youtube&logoColor=white)](https://youtube.com/shorts/kM2mOoYIf8g?feature=share)
+[![Get script](https://img.shields.io/badge/Scriptable-Get_source-9674e8?style=for-the-badge&logo=javascript&logoColor=white)](https://raw.githubusercontent.com/wiseakk/MESh-widget/main/WiseDashboard.js)
+
+1. Install [Scriptable](https://apps.apple.com/app/scriptable/id1405459188).
+2. Open the [raw JavaScript file](https://raw.githubusercontent.com/wiseakk/MESh-widget/main/WiseDashboard.js), copy it and paste it into a new Scriptable script.
+3. Run the script and select **Войти в МЭШ · Mos ID**. Confirm sign-in using your student account.
+4. Select up to four exam subjects in **Предметы ЕГЭ**, then enter your mock exam scores. Exam dates are populated automatically.
+5. Add a Scriptable widget to your Home Screen and select your script. Medium or large is recommended.
+
+To update, replace the source in the existing script. Your local settings and session are retained.
+
+## Widget parameters
+
+| Parameter | Appearance |
+| --- | --- |
+| Empty | Cards; Russian minute label at refresh time |
+| `live` | Live system countdown with seconds |
+| `classic` | Richer purple cards |
+| `plain` | Minimal layout without borders |
+| `classic live` | Combined modes |
+
+## Calendar, privacy and limitations
+
+The [2027 calendar](data/ege-2027.json) is downloaded from this repository at most once per day after a successful fetch. It is manually maintained from government publications and has an offline fallback. It currently contains the draft schedule, not a final order. Exam dates can be overridden manually. Scores are stored by subject; basic mathematics uses a 2–5 grading scale and is excluded from the 100-point total.
+
+MESh requests go directly to mos.ru. The session, cached school data and settings are stored in Scriptable's local Keychain. No tokens or grades are sent to GitHub. This is an independent project using an unofficial MESh API for student accounts; that API may change.
+
+The widget requests a 15-minute refresh, but iOS controls the actual schedule. Live timers can count up after zero until the next refresh; the minute-only label is not live. School times use Moscow time. iOS may recolor widgets in Tinted mode. The widget interface is in Russian.
+
+## Author & license
+
+[wiseakk](https://github.com/wiseakk) · [Guns.lol](https://guns.lol/wisea) · [Video tutorial](https://youtube.com/shorts/kM2mOoYIf8g?feature=share)
+
+The MESh integration is based on studying the protocol of [MOSDiary](https://github.com/vra000/MOSDiary). Licensed under [GPL-3.0-only](LICENSE).
