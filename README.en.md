@@ -42,8 +42,9 @@ To update, replace the source in the existing script. Your local settings and se
 
 | Parameter | Appearance |
 | --- | --- |
-| Empty | Cards; Russian minute label at refresh time |
-| `live` | Live system countdown with seconds |
+| Empty | Cards; live numeric countdown and exact bell time |
+| `live` | Live system countdown with seconds (default) |
+| `minutes` | Russian minute label at refresh time |
 | `classic` | Richer purple cards |
 | `plain` | Minimal layout without borders |
 | `classic live` | Combined modes |
@@ -54,7 +55,7 @@ The [2027 calendar](data/ege-2027.json) is downloaded from this repository at mo
 
 MESh requests go directly to mos.ru. The session, cached school data and settings are stored in Scriptable's local Keychain. No tokens or grades are sent to GitHub. This is an independent project using an unofficial MESh API for student accounts; that API may change.
 
-The widget requests a 15-minute refresh, but iOS controls the actual schedule. Live timers can count up after zero until the next refresh; the minute-only label is not live. School times use Moscow time. iOS may recolor widgets in Tinted mode. The widget interface is in Russian.
+Since v1.2.0, the widget requests a refresh every 10 minutes during or shortly before lessons, or at the next lesson boundary, whichever comes first. Outside school hours it requests less frequent refreshes (30–60 minutes); on data errors it requests a retry within 15 minutes. iOS controls the actual schedule. The MESh header shows the last rendering time, and the timer is accompanied by the exact bell time. Live timers can count up after zero until the next refresh; the minute-only label is not live. School times use Moscow time. iOS may recolor widgets in Tinted mode. The widget interface is in Russian.
 
 ## Author & license
 
