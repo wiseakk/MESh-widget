@@ -1,4 +1,4 @@
-// WiseDashboard Public v1.1.0 — Scriptable / iOS
+// WiseDashboard Public v1.2.0 — Scriptable / iOS
 // SPDX-License-Identifier: GPL-3.0-only
 // Run in app to configure. Add a medium or large Scriptable widget.
 const KEY = 'wise.dashboard.public.v1';
@@ -138,14 +138,14 @@ async function notice(message){const a=new Alert();a.title='WiseDashboard';a.mes
 async function menu(){
   await syncEge();
   while(true){
-    const a=new Alert();a.title='WiseDashboard';a.message='Public v1.1.0 · данные хранятся на iPhone';
+    const a=new Alert();a.title='WiseDashboard';a.message='Public v1.2.0 · данные хранятся на iPhone';
     ['Предпросмотр','Предметы ЕГЭ ('+cfg.selected.length+'/4)','Баллы пробников','Даты ЕГЭ','Обновить даты ЕГЭ','Войти в МЭШ · Mos ID','Отключить МЭШ','Проверить МЭШ / продолжить вход'].forEach(x=>a.addAction(x));a.addCancelAction('Закрыть');
     const n=await a.presentSheet();if(n===-1)return false;if(n===0)return true;
     if(n===1)await chooseSubjects();
     if(n===2)await editScores();
     if(n===3)await editDates();
     if(n===4){const ok=await syncEge(true);await notice(ok?'Даты загружены. '+(ege.status==='draft'?'Проект расписания.':'Утверждённое расписание.'):'Не удалось загрузить. Используются сохранённые или встроенные даты.');}
-    if(n===5||n===7){meshTrace=[];traceEnabled=true;try{if(n===5)await qrLogin();else {const saved=read(SESSION,null);if(!saved)throw Error('Сначала войди в МЭШ');await finishMeshLogin(saved);}}catch(e){const a=new Alert();a.title='Ошибка МЭШ · Public v1.1.0';a.message='Вход не завершён. '+safeError(e)+'\n\n'+meshTrace.slice(-7).join('\n');a.addAction('Копировать диагностику');a.addCancelAction('Закрыть');if(await a.presentAlert()===0)Pasteboard.copyString('WiseDashboard Public v1.1.0\n'+safeError(e)+'\n'+meshTrace.join('\n'));}finally{traceEnabled=false;}}
+    if(n===5||n===7){meshTrace=[];traceEnabled=true;try{if(n===5)await qrLogin();else {const saved=read(SESSION,null);if(!saved)throw Error('Сначала войди в МЭШ');await finishMeshLogin(saved);}}catch(e){const a=new Alert();a.title='Ошибка МЭШ · Public v1.2.0';a.message='Вход не завершён. '+safeError(e)+'\n\n'+meshTrace.slice(-7).join('\n');a.addAction('Копировать диагностику');a.addCancelAction('Закрыть');if(await a.presentAlert()===0)Pasteboard.copyString('WiseDashboard Public v1.2.0\n'+safeError(e)+'\n'+meshTrace.join('\n'));}finally{traceEnabled=false;}}
     if(n===6){for(const k of [TOKEN,CACHE,MARK_CACHE,SESSION])if(Keychain.contains(k))Keychain.remove(k);cfg.person='';save();await notice('Локальная сессия удалена.');}
   }
 }
@@ -333,8 +333,22 @@ function displayDay(info){
   const day=info.dayOf(info.list[0]);
   return {list:info.list.filter(e=>info.dayOf(e)===day),day};
 }
-// Default: exact Russian minute label at widget refresh. Optional live: native numeric countdown.
-function liveBell(parent,info,data,compact){
+// Ask iOS to refresh at lesson boundaries; never assume the request is a guarantee.
+function nextWidgetRefresh(data,now=Date.now()){
+  const info=scheduleInfo(data,now), minute=60000;
+  const imminent=info.current|| (info.next&&info.next.start-now<=60*minute);
+  const interval=imminent?10:info.remaining.length?30:60;
+  const candidates=[now+interval*minute,Date.parse(moscowDay(new Date(now),1)+'T00:00:00+03:00')+1000];
+  if(data.note)candidates.push(now+15*minute);
+  for(const e of info.list){
+    for(const t of [e.start,e.end])if(t>now)candidates.push(t+1000);
+  }
+  const first=info.list[0];
+  if(first&&first.start-now>15*minute)candidates.push(first.start-15*minute);
+  return new Date(Math.max(now+1000,Math.min(...candidates)));
+}
+// Default: native numeric countdown. Optional minutes: static Russian label.
+function liveBell(parent,info,data,compact,now=Date.now()){
   const size=compact?9:10, event=info.current||info.next;
   if(!event){
     text(parent,(data.cached?'Кэш / ':'')+(info.end!=null?'Уроки закончились':'Сегодня уроков нет'),size,data.cached?C.yellow:C.muted,'medium');
@@ -342,15 +356,15 @@ function liveBell(parent,info,data,compact){
   }
   const r=row(parent), target=info.current?event.end:event.start;
   const color=data.cached?C.yellow:info.current?C.green:C.muted;
-  text(r,(data.cached?'~ ':'')+(info.current?'До звонка':'До урока'),size,color,'medium');
+  text(r,(data.cached?'~ ':'')+(info.current?'Звонок ':'Урок ')+moscowTime(new Date(target)),size,color,'medium');
   r.addSpacer(3);
-  if(hasMode('live')){
+  if(!hasMode('minutes')||hasMode('live')){
     const timer=r.addDate(new Date(target));
     timer.applyTimerStyle();
     timer.font=Font.mediumSystemFont(size);
     timer.textColor=new Color(color);timer.lineLimit=1;timer.minimumScaleFactor=0.8;
   }else{
-    text(r,minuteLabel(target,Date.now()),size,color,'bold');
+    text(r,minuteLabel(target,now),size,color,'bold');
   }
   if(info.end!=null){r.addSpacer(4);text(r,'/ '+moscowTime(new Date(info.end)),size,C.muted,'medium');}
   r.addSpacer();
@@ -358,11 +372,11 @@ function liveBell(parent,info,data,compact){
 function schedule(parent,data,max,compact=false){
   const now=Date.now(),info=scheduleInfo(data,now),unavailable=!!data.note&&!data.cached;
   const {list,day}=displayDay(info);
-  const summary=day===info.today?'Осталось '+info.remaining.length+' ур.':dayTitle(day,info)+' · '+list.length+' ур.';
-  label(parent,'МЭШ',unavailable?'нет данных':summary,!compact);
+  const summary=(day===info.today?'Ост. '+info.remaining.length+' ур.':dayTitle(day,info)+' · '+list.length+' ур.')+' · '+moscowTime(new Date(now));
+  label(parent,'МЭШ',unavailable?'нет данных · '+moscowTime(new Date(now)):summary,!compact);
   parent.addSpacer(1);
   if(unavailable){text(parent,data.note,10,C.muted);return;}
-  liveBell(parent,info,data,compact);parent.addSpacer(compact?1:4);
+  liveBell(parent,info,data,compact,now);parent.addSpacer(compact?1:4);
   if(!list.length){text(parent,'Нет ближайших уроков',10,C.muted);return;}
   let previous=null,used=0,shown=0;
   for(const e of list){
@@ -412,7 +426,7 @@ async function build(family){
   const egeTask=syncEge();const lessons=await mesh();const marks=await dailyMarks();await egeTask;
   const w=new ListWidget();
   const g=new LinearGradient();g.colors=[new Color('#100D19'),new Color('#21152E'),new Color('#100D19')];g.locations=[0,.55,1];g.startPoint=new Point(0,0);g.endPoint=new Point(1,1);w.backgroundGradient=g;
-  w.setPadding(3,9,3,9);w.spacing=0;w.refreshAfterDate=new Date(Date.now()+15*60000);w.url='scriptable:///run?scriptName='+encodeURIComponent(Script.name());
+  w.setPadding(3,9,3,9);w.spacing=0;w.refreshAfterDate=nextWidgetRefresh(lessons);w.url='scriptable:///run?scriptName='+encodeURIComponent(Script.name());
   const screen=Device.screenSize(),sw=Math.min(screen.width,screen.height),total=sw<=375?292:sw<=390?310:322;
   if(family==='small'){
     const p=section(w,0,0,3);label(p,'ЕГЭ '+ege.year+(ege.status==='draft'?' · проект':''));p.addSpacer(3);
@@ -433,6 +447,6 @@ async function build(family){
 }
 if(config.runsInWidget){Script.setWidget(await build(config.widgetFamily||'medium'));}else if(await menu()){
   const a=new Alert();a.title='Предпросмотр';['Средний / Cards','Средний / Classic','Большой / Cards','Большой / Classic'].forEach(x=>a.addAction(x));a.addCancelAction('Отмена');const n=await a.presentSheet();
-  if(n>=0){styleMode=(n%2===1?'classic':'cards')+(hasMode('live')?' live':'');const w=await build(n<2?'medium':'large');if(n<2)await w.presentMedium();else await w.presentLarge();}
+  if(n>=0){styleMode=(n%2===1?'classic':'cards')+(hasMode('live')?' live':hasMode('minutes')?' minutes':'');const w=await build(n<2?'medium':'large');if(n<2)await w.presentMedium();else await w.presentLarge();}
 }
 Script.complete();
