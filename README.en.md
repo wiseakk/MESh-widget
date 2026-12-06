@@ -7,7 +7,7 @@
 
 **[Install](#installation) · [Video tutorial ↗](https://youtube.com/shorts/kM2mOoYIf8g?feature=share) · [Русский](README.md)**
 
-A native iOS widget for Scriptable that combines the Moscow Electronic School (MESh) diary with Unified State Exam (USE) preparation. No dedicated server required.
+A native iOS widget for Scriptable that combines the Moscow Electronic School (MESh) diary with Unified State Exam (USE / EGE) and Basic State Exam (OGE) preparation. No dedicated server required.
 
 </div>
 
@@ -21,7 +21,7 @@ A native iOS widget for Scriptable that combines the Moscow Electronic School (M
 
 | Exam preparation | School diary | Design |
 | --- | --- | --- |
-| Select 1–4 subjects | Timetable and classrooms | Native iOS typography |
+| EGE: 1–4 subjects; OGE: 2–4 | Timetable and classrooms | Native iOS typography |
 | Exam dates and countdowns | Current and upcoming lessons | Purple cards and SF Symbols |
 | Mock exam scores and progress | Bell countdown and daily grades | Small, medium and large widgets |
 
@@ -33,10 +33,16 @@ A native iOS widget for Scriptable that combines the Moscow Electronic School (M
 1. Install [Scriptable](https://apps.apple.com/app/scriptable/id1405459188).
 2. Open the [raw JavaScript file](https://raw.githubusercontent.com/wiseakk/MESh-widget/main/WiseDashboard.js), copy it and paste it into a new Scriptable script.
 3. Run the script and select **Войти в МЭШ · Mos ID**. Confirm sign-in using your student account.
-4. Select up to four exam subjects in **Предметы ЕГЭ**, then enter your mock exam scores. Exam dates are populated automatically.
+4. Choose EGE or OGE in **Тип экзамена** (exam type), then select subjects and enter mock exam scores. Exam dates are populated automatically.
 5. Add a Scriptable widget to your Home Screen and select your script. Medium or large is recommended.
 
 To update, replace the source in the existing script. Your local settings and session are retained.
+
+## EGE and OGE modes
+
+Since v1.3.0, OGE (grade 9) is supported alongside EGE. Russian and mathematics are included, with up to two electives. Each mode has separate subject selections, scores and manual dates; the MESh session is shared.
+
+The [OGE 2027 calendar](data/oge-2027.json) contains draft dates for the main examination period and subject-specific maximum primary scores based on [FIPI materials](https://fipi.ru/oge/demoversii-specifikacii-kodifikatory). An asterisk indicates the earliest remaining possible date, not the student's confirmed assignment. Select the assigned day in **Даты ОГЭ**. The calendar is downloaded and cached just like the EGE calendar. No conversion to grades is performed. Dates are provisional. [Ministry announcement, 26 October 2026](https://edu.gov.ru/press/12259/sergey-kravcov-proekty-grafika-provedeniya-ekzamenov-pozvolyayut-uchenikam-spokoyno-i-kachestvenno-podgotovitsya-k-nim/).
 
 ## Widget parameters
 
