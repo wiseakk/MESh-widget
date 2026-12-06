@@ -1,0 +1,75 @@
+{
+  "year": 2027,
+  "status": "draft",
+  "updated": "2026-12-06",
+  "source": "https://edu.gov.ru/press/12259/sergey-kravcov-proekty-grafika-provedeniya-ekzamenov-pozvolyayut-uchenikam-spokoyno-i-kachestvenno-podgotovitsya-k-nim/",
+  "scoreSource": "https://fipi.ru/oge/demoversii-specifikacii-kodifikatory",
+  "maxScores": {
+    "russian": 38,
+    "math": 31,
+    "informatics": 21,
+    "physics": 39,
+    "chemistry": 38,
+    "biology": 47,
+    "history": 35,
+    "social": 32,
+    "literature": 40,
+    "geography": 31,
+    "foreign": 68
+  },
+  "dates": {
+    "russian": [
+      "2027-06-11"
+    ],
+    "math": [
+      "2027-06-02"
+    ],
+    "informatics": [
+      "2027-06-05",
+      "2027-06-08",
+      "2027-06-16",
+      "2027-06-21"
+    ],
+    "physics": [
+      "2027-06-08",
+      "2027-06-16",
+      "2027-06-21"
+    ],
+    "chemistry": [
+      "2027-06-08",
+      "2027-06-16",
+      "2027-06-21"
+    ],
+    "biology": [
+      "2027-06-08",
+      "2027-06-16",
+      "2027-06-21"
+    ],
+    "history": [
+      "2027-06-08",
+      "2027-06-16",
+      "2027-06-21"
+    ],
+    "social": [
+      "2027-06-08",
+      "2027-06-16",
+      "2027-06-21"
+    ],
+    "literature": [
+      "2027-06-08",
+      "2027-06-16",
+      "2027-06-21"
+    ],
+    "geography": [
+      "2027-06-08",
+      "2027-06-16",
+      "2027-06-21"
+    ],
+    "foreign": [
+      "2027-06-05",
+      "2027-06-08",
+      "2027-06-16",
+      "2027-06-21"
+    ]
+  }
+}
