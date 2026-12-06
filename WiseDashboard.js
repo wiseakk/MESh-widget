@@ -1,11 +1,11 @@
-// WiseDashboard Public v1.2.0 — Scriptable / iOS
+// WiseDashboard Public v1.3.0 — Scriptable / iOS
 // SPDX-License-Identifier: GPL-3.0-only
 // Run in app to configure. Add a medium or large Scriptable widget.
 const KEY = 'wise.dashboard.public.v1';
 const TOKEN = KEY + '.mesh.token';
 const CACHE = KEY + '.mesh.cache';
 const MARK_CACHE=KEY+'.mesh.marks.v1';
-const CATALOG={
+const EGE_CATALOG={
  russian:{name:'Русский язык',short:'Русский',max:100},
  math_profile:{name:'Математика (профиль)',short:'Профмат',max:100},
  math_basic:{name:'Математика (база)',short:'Баз. мат',max:5},
@@ -19,8 +19,12 @@ const CATALOG={
  geography:{name:'География',short:'География',max:100},
  foreign:{name:'Иностранный язык',short:'Иностр. яз.',max:100}
 };
-const DEFAULT_IDS=['russian','math_profile','informatics'];
-const FALLBACK_SCHEDULE={"year":2027,"status":"draft","updated":"2026-12-03","source":"https://edu.gov.ru/press/12259/sergey-kravcov-proekty-grafika-provedeniya-ekzamenov-pozvolyayut-uchenikam-spokoyno-i-kachestvenno-podgotovitsya-k-nim","dates":{"russian":["2027-06-04"],"math_profile":["2027-06-07"],"math_basic":["2027-06-07"],"informatics":["2027-06-18","2027-06-19"],"physics":["2027-06-10"],"chemistry":["2027-06-01"],"biology":["2027-06-15"],"history":["2027-06-01"],"social":["2027-06-10"],"literature":["2027-06-01"],"geography":["2027-06-15"],"foreign":["2027-06-15"],"foreign_oral":["2027-06-18","2027-06-19"]}};
+const EGE_DEFAULT_IDS=['russian','math_profile','informatics'];
+const EGE_FALLBACK={"year":2027,"status":"draft","updated":"2026-12-03","source":"https://edu.gov.ru/press/12259/sergey-kravcov-proekty-grafika-provedeniya-ekzamenov-pozvolyayut-uchenikam-spokoyno-i-kachestvenno-podgotovitsya-k-nim","dates":{"russian":["2027-06-04"],"math_profile":["2027-06-07"],"math_basic":["2027-06-07"],"informatics":["2027-06-18","2027-06-19"],"physics":["2027-06-10"],"chemistry":["2027-06-01"],"biology":["2027-06-15"],"history":["2027-06-01"],"social":["2027-06-10"],"literature":["2027-06-01"],"geography":["2027-06-15"],"foreign":["2027-06-15"],"foreign_oral":["2027-06-18","2027-06-19"]}};
+const OGE_FALLBACK={"year":2027,"status":"draft","updated":"2026-12-06","source":"https://edu.gov.ru/press/12259/sergey-kravcov-proekty-grafika-provedeniya-ekzamenov-pozvolyayut-uchenikam-spokoyno-i-kachestvenno-podgotovitsya-k-nim/","scoreSource":"https://fipi.ru/oge/demoversii-specifikacii-kodifikatory","maxScores":{"russian":38,"math":31,"informatics":21,"physics":39,"chemistry":38,"biology":47,"history":35,"social":32,"literature":40,"geography":31,"foreign":68},"dates":{"russian":["2027-06-11"],"math":["2027-06-02"],"informatics":["2027-06-05","2027-06-08","2027-06-16","2027-06-21"],"physics":["2027-06-08","2027-06-16","2027-06-21"],"chemistry":["2027-06-08","2027-06-16","2027-06-21"],"biology":["2027-06-08","2027-06-16","2027-06-21"],"history":["2027-06-08","2027-06-16","2027-06-21"],"social":["2027-06-08","2027-06-16","2027-06-21"],"literature":["2027-06-08","2027-06-16","2027-06-21"],"geography":["2027-06-08","2027-06-16","2027-06-21"],"foreign":["2027-06-05","2027-06-08","2027-06-16","2027-06-21"]}};
+const OGE_CATALOG=Object.fromEntries(Object.entries(OGE_FALLBACK.maxScores).map(([id,max])=>[id,{...(id==='math'?{name:'Математика',short:'Математика'}:EGE_CATALOG[id]),max}]));
+let CATALOG, DEFAULT_IDS, FALLBACK_SCHEDULE, mode, cacheKey, calendarURL;
+function examName(){return mode==='oge'?'ОГЭ':'ЕГЭ';}
 const EGE_CACHE=KEY+'.ege.schedule.2027';
 const EGE_URL='https://raw.githubusercontent.com/wiseakk/MESh-widget/main/data/ege-2027.json';
 const defaults={person:'',role:'student'};
@@ -31,7 +35,7 @@ let cfg={...defaults,...old};
 function validDate(x){return typeof x==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(x)&&Number.isFinite(Date.parse(x))&&new Date(x).toISOString().slice(0,10)===x;}
 function known(id){return typeof id==='string'&&Object.prototype.hasOwnProperty.call(CATALOG,id);}
 function selection(ids){
- const out=[];
+ const out=mode==='oge'?['russian','math']:[];
  for(const id of Array.isArray(ids)?ids:[]){
   if(!known(id)||out.includes(id))continue;
   if(id.startsWith('math_')&&out.some(x=>x.startsWith('math_')))continue;
@@ -39,7 +43,8 @@ function selection(ids){
  }
  return out.length?out:DEFAULT_IDS.slice();
 }
-function validScore(id,x){return Number.isInteger(x)&&x<=(CATALOG[id]?.max??0)&&x>=(id==='math_basic'?2:0);}
+function scoreMax(id){return mode==='oge'?(ege?.maxScores?.[id]??CATALOG[id]?.max):CATALOG[id]?.max;}
+function validScore(id,x){return known(id)&&Number.isInteger(x)&&x<=(scoreMax(id)??0)&&x>=(id==='math_basic'?2:0);}
 function migrate(o){
  const selected=selection(o.selected),scores={},overrides={};
  for(const id of Object.keys(CATALOG)){
@@ -47,55 +52,78 @@ function migrate(o){
   const x=o.scoreById?.[id]??(i>=0?o.scores?.[i]:null);
   if(validScore(id,x))scores[id]=x;
  }
- for(const id of [...Object.keys(CATALOG),'foreign_oral']){
+ for(const id of Object.keys(FALLBACK_SCHEDULE.dates)){
   const i=DEFAULT_IDS.indexOf(id), legacy=i>=0?(o.exams?.[i]??(i===0?o.exam:null)):null;
   const x=o.dateOverrides?.[id]??(validDate(legacy)&&legacy!==FALLBACK_SCHEDULE.dates[id][0]?legacy:null);
   if(validDate(x))overrides[id]=x;
  }
  return {selected,scoreById:scores,dateOverrides:overrides};
 }
-Object.assign(cfg,migrate(old));delete cfg.exams;delete cfg.scores;delete cfg.exam;
+
 function validateSchedule(s){
  if(s?.year!==2027||!['draft','official'].includes(s.status)||!s.dates)return false;
  return Object.keys(FALLBACK_SCHEDULE.dates).every(id=>{
   const ds=s.dates[id];
   return Array.isArray(ds)&&ds.length>=1&&ds.length<=8&&ds.every(d=>validDate(d)&&d.startsWith('2027-'))&&new Set(ds).size===ds.length;
- });
+ })&&(mode!=='oge'||Object.keys(CATALOG).every(id=>Number.isInteger(s.maxScores?.[id])&&s.maxScores[id]>=1&&s.maxScores[id]<=100));
 }
-let cachedEge=read(EGE_CACHE,null);
-let ege=validateSchedule(cachedEge?.data)?cachedEge.data:FALLBACK_SCHEDULE;
+let cachedEge,ege;
+const profiles={ege:old.examProfiles?.ege??{selected:old.selected,scoreById:old.scoreById,dateOverrides:old.dateOverrides,scores:old.scores,exams:old.exams,exam:old.exam},oge:old.examProfiles?.oge??{}};
+function rememberProfile(){profiles[mode]={selected:cfg.selected.slice(),scoreById:{...cfg.scoreById},dateOverrides:{...cfg.dateOverrides}};}
+function activate(next){
+ mode=next==='oge'?'oge':'ege';
+ CATALOG=mode==='oge'?OGE_CATALOG:EGE_CATALOG;
+ DEFAULT_IDS=mode==='oge'?['russian','math']:EGE_DEFAULT_IDS;
+ FALLBACK_SCHEDULE=mode==='oge'?OGE_FALLBACK:EGE_FALLBACK;
+ cacheKey=mode==='oge'?KEY+'.oge.schedule.2027':EGE_CACHE;
+ calendarURL=mode==='oge'?EGE_URL.replace('ege-2027.json','oge-2027.json'):EGE_URL;
+ cachedEge=read(cacheKey,null);
+ ege=validateSchedule(cachedEge?.data)?cachedEge.data:FALLBACK_SCHEDULE;
+ Object.assign(cfg,migrate(profiles[mode]||{}));
+ cfg.examMode=mode;delete cfg.exams;delete cfg.scores;delete cfg.exam;
+}
+activate(old.examMode);
 async function syncEge(force=false){
  const now=Date.now();
  if(!force&&cachedEge?.checked&&now-cachedEge.checked<24*3600000)return false;
  try{
-  const req=new Request(EGE_URL);req.timeoutInterval=5;
+  const req=new Request(calendarURL);req.timeoutInterval=5;
   const data=await req.loadJSON();
   if(req.response?.statusCode!==200||!validateSchedule(data))throw Error('Invalid EGE schedule');
-  ege=data;cachedEge={data,checked:now};Keychain.set(EGE_CACHE,JSON.stringify(cachedEge));return true;
+  ege=data;cachedEge={data,checked:now};Keychain.set(cacheKey,JSON.stringify(cachedEge));return true;
  }catch(_){return false;}
 }
 function optionsFor(id){return ege.dates[id].slice().sort();}
 function dateFor(id){return cfg.dateOverrides[id]??optionsFor(id)[0];}
 function examInfo(id,today=moscowDay()){
  const primary=dateFor(id);
- if(id==='foreign'&&today>primary)return {date:dateFor('foreign_oral'),oral:true};
+ if(mode==='ege'&&id==='foreign'&&today>primary)return {date:dateFor('foreign_oral'),oral:true};
+ if(mode==='oge'&&!cfg.dateOverrides[id]&&optionsFor(id).length>1)return {date:optionsFor(id).find(d=>d>=today)??optionsFor(id).slice(-1)[0],oral:false,uncertain:true};
  return {date:primary,oral:false};
 }
 function totalLabel(){
+ if(mode==='oge')return 'Перв. баллы';
  const ids=cfg.selected.filter(id=>CATALOG[id].max===100), max=ids.length*100;
  return max?(ids.every(id=>cfg.scoreById[id]!=null)?ids.reduce((sum,id)=>sum+cfg.scoreById[id],0):'—')+'/'+max:'';
+}
+async function chooseMode(){
+ const a=new Alert();a.title='Тип экзамена';a.message='Настройки и баллы ЕГЭ и ОГЭ сохраняются отдельно.';
+ a.addAction((mode==='ege'?'✓ ':'')+'ЕГЭ · 11 класс');a.addAction((mode==='oge'?'✓ ':'')+'ОГЭ · 9 класс');a.addCancelAction('Отмена');
+ const n=await a.presentSheet();if(n<0)return;
+ rememberProfile();activate(n===1?'oge':'ege');save();await syncEge();
 }
 async function chooseSubjects(){
  let selected=cfg.selected.slice();
  const ids=Object.keys(CATALOG);
  while(true){
-  const a=new Alert();a.title='Предметы ЕГЭ ('+selected.length+'/4)';
-  a.message='Нажимай на предметы, чтобы добавить или убрать. Базовая и профильная математика взаимоисключающие.';
+  const a=new Alert();a.title='Предметы '+examName()+' ('+selected.length+'/4)';
+  a.message=mode==='oge'?'Русский и математика обязательны в виджете. Добавь до двух предметов по выбору.':'Нажимай на предметы, чтобы добавить или убрать. Базовая и профильная математика взаимоисключающие.';
   for(const id of ids)a.addAction((selected.includes(id)?'✓ ':'+ ')+CATALOG[id].name);
   a.addAction('Сохранить выбор');a.addCancelAction('Отмена');
   const n=await a.presentSheet();if(n===-1)return;
   if(n===ids.length){if(!selected.length){await notice('Выбери хотя бы один предмет.');continue;}cfg.selected=selected;save();return;}
   const id=ids[n];if(!id)continue;
+  if(mode==='oge'&&['russian','math'].includes(id)){await notice('Обязательный предмет ОГЭ.');continue;}
   if(selected.includes(id)){selected=selected.filter(x=>x!==id);continue;}
   const next=selected.filter(x=>!(id.startsWith('math_')&&x.startsWith('math_')));
   if(next.length===4){await notice('Максимум четыре предмета. Сначала убери один.');continue;}
@@ -104,20 +132,20 @@ async function chooseSubjects(){
 }
 async function editScores(){
  const ids=cfg.selected;
- const v=await fields('Баллы','Тестовые баллы 0–100; база — оценка 2–5. Пустое поле = нет результата.',ids.map(id=>[CATALOG[id].name,cfg.scoreById[id]]));
+ const v=await fields('Баллы '+examName(),mode==='oge'?'Первичные баллы по каждому предмету. Пустое поле = нет результата.':'Тестовые баллы 0–100; база — оценка 2–5. Пустое поле = нет результата.',ids.map(id=>[CATALOG[id].short+' / '+scoreMax(id),cfg.scoreById[id]]));
  if(!v)return;
  if(v.some((x,i)=>x!==''&&(!/^\d{1,3}$/.test(x)||!validScore(ids[i],Number(x))))){await notice('Проверь диапазон баллов.');return;}
  ids.forEach((id,i)=>{if(v[i]==='')delete cfg.scoreById[id];else cfg.scoreById[id]=Number(v[i]);});save();
 }
 async function editDates(){
- const ids=cfg.selected.flatMap(id=>id==='foreign'?[id,'foreign_oral']:[id]);
- const name=id=>id==='foreign_oral'?'Иностранный (устная часть)':id==='foreign'?'Иностранный (письменная часть)':CATALOG[id].name;
- const a=new Alert();a.title='Даты ЕГЭ '+ege.year;a.message=(ege.status==='draft'?'Проект расписания':'Утверждённое расписание')+'\n'+ids.map(id=>name(id)+': '+optionsFor(id).map(dateLabel).join(' / ')+(cfg.dateOverrides[id]?' (вручную: '+dateLabel(cfg.dateOverrides[id])+')':'')).join('\n');
+ const ids=cfg.selected.flatMap(id=>mode==='ege'&&id==='foreign'?[id,'foreign_oral']:[id]);
+ const name=id=>id==='foreign_oral'?'Иностранный (устная часть)':id==='foreign'&&mode==='ege'?'Иностранный (письменная часть)':CATALOG[id].name;
+ const a=new Alert();a.title='Даты '+examName()+' '+ege.year;a.message=(ege.status==='draft'?'Проект расписания':'Утверждённое расписание')+'\n'+ids.map(id=>name(id)+': '+optionsFor(id).map(dateLabel).join(' / ')+(cfg.dateOverrides[id]?' (вручную: '+dateLabel(cfg.dateOverrides[id])+')':'')).join('\n');
  ids.forEach(id=>a.addAction(name(id)));a.addAction('Сбросить ручные даты');a.addCancelAction('Закрыть');
  const n=await a.presentSheet();if(n===-1)return;
  if(n===ids.length){for(const id of ids)delete cfg.dateOverrides[id];save();return;}
  const id=ids[n];if(!id)return;
- const opts=optionsFor(id),b=new Alert();b.title=name(id);b.message='Авто = первая дата по опубликованному расписанию. Выбери назначенный день или введи свою дату.';
+ const opts=optionsFor(id),b=new Alert();b.title=name(id);b.message=mode==='oge'?'Выбери назначенную школой дату. Авто для нескольких дней показывает ближайшую возможную дату, а не личное назначение.':'Авто = первая дата по опубликованному расписанию. Выбери назначенный день или введи свою дату.';
  b.addAction('Авто');opts.forEach(d=>b.addAction(d));b.addAction('Своя дата');b.addCancelAction('Отмена');
  const j=await b.presentSheet();if(j===-1)return;
  if(j===0)delete cfg.dateOverrides[id];
@@ -125,7 +153,7 @@ async function editDates(){
  else{const v=await fields(name(id),'ГГГГ-ММ-ДД',[[name(id),dateFor(id)]]);if(!v)return;if(!validDate(v[0])){await notice('Некорректная дата.');return;}cfg.dateOverrides[id]=v[0];}
  save();
 }
-function save(){ Keychain.set(KEY,JSON.stringify(cfg)); }
+function save(){rememberProfile();cfg.examProfiles=profiles;Keychain.set(KEY,JSON.stringify(cfg));}
 function getToken(){ return Keychain.contains(TOKEN)?Keychain.get(TOKEN):''; }
 async function fields(title,message,items){
   const a=new Alert(); a.title=title; a.message=message;
@@ -138,14 +166,15 @@ async function notice(message){const a=new Alert();a.title='WiseDashboard';a.mes
 async function menu(){
   await syncEge();
   while(true){
-    const a=new Alert();a.title='WiseDashboard';a.message='Public v1.2.0 · данные хранятся на iPhone';
-    ['Предпросмотр','Предметы ЕГЭ ('+cfg.selected.length+'/4)','Баллы пробников','Даты ЕГЭ','Обновить даты ЕГЭ','Войти в МЭШ · Mos ID','Отключить МЭШ','Проверить МЭШ / продолжить вход'].forEach(x=>a.addAction(x));a.addCancelAction('Закрыть');
+    const a=new Alert();a.title='WiseDashboard';a.message='Public v1.3.0 · данные хранятся на iPhone';
+    ['Предпросмотр','Предметы '+examName()+' ('+cfg.selected.length+'/4)','Баллы пробников','Даты '+examName(),'Обновить даты '+examName(),'Войти в МЭШ · Mos ID','Отключить МЭШ','Проверить МЭШ / продолжить вход','Тип экзамена · '+examName()].forEach(x=>a.addAction(x));a.addCancelAction('Закрыть');
     const n=await a.presentSheet();if(n===-1)return false;if(n===0)return true;
+    if(n===8)await chooseMode();
     if(n===1)await chooseSubjects();
     if(n===2)await editScores();
     if(n===3)await editDates();
     if(n===4){const ok=await syncEge(true);await notice(ok?'Даты загружены. '+(ege.status==='draft'?'Проект расписания.':'Утверждённое расписание.'):'Не удалось загрузить. Используются сохранённые или встроенные даты.');}
-    if(n===5||n===7){meshTrace=[];traceEnabled=true;try{if(n===5)await qrLogin();else {const saved=read(SESSION,null);if(!saved)throw Error('Сначала войди в МЭШ');await finishMeshLogin(saved);}}catch(e){const a=new Alert();a.title='Ошибка МЭШ · Public v1.2.0';a.message='Вход не завершён. '+safeError(e)+'\n\n'+meshTrace.slice(-7).join('\n');a.addAction('Копировать диагностику');a.addCancelAction('Закрыть');if(await a.presentAlert()===0)Pasteboard.copyString('WiseDashboard Public v1.2.0\n'+safeError(e)+'\n'+meshTrace.join('\n'));}finally{traceEnabled=false;}}
+    if(n===5||n===7){meshTrace=[];traceEnabled=true;try{if(n===5)await qrLogin();else {const saved=read(SESSION,null);if(!saved)throw Error('Сначала войди в МЭШ');await finishMeshLogin(saved);}}catch(e){const a=new Alert();a.title='Ошибка МЭШ · Public v1.3.0';a.message='Вход не завершён. '+safeError(e)+'\n\n'+meshTrace.slice(-7).join('\n');a.addAction('Копировать диагностику');a.addCancelAction('Закрыть');if(await a.presentAlert()===0)Pasteboard.copyString('WiseDashboard Public v1.3.0\n'+safeError(e)+'\n'+meshTrace.join('\n'));}finally{traceEnabled=false;}}
     if(n===6){for(const k of [TOKEN,CACHE,MARK_CACHE,SESSION])if(Keychain.contains(k))Keychain.remove(k);cfg.person='';save();await notice('Локальная сессия удалена.');}
   }
 }
@@ -308,7 +337,7 @@ function gradeSymbol(parent,value,size){
   text(parent,value,11,markColor(value),'bold');
 }
 function label(parent,name,right='',large=false){
-  const r=row(parent);const sym=name.startsWith('ЕГЭ')?'calendar':name==='МЭШ'?'book':name.startsWith('Оценки')?'star':null;
+  const r=row(parent);const sym=/^(ЕГЭ|ОГЭ)/.test(name)?'calendar':name==='МЭШ'?'book':name.startsWith('Оценки')?'star':null;
   if(sym)glyph(r,sym,large?12:11);
   text(r,name,large?11:10,C.accent,'bold');r.addSpacer();if(right)text(r,right,large?10:8.5,C.muted,'medium');return r;
 }
@@ -409,16 +438,16 @@ function marksPanel(parent,data,compact=false){
 }
 function examsPanel(parent,width,large,pad){
   const ids=cfg.selected,four=ids.length===4,gap=four?4:6;
-  label(parent,'ЕГЭ '+ege.year+(ege.status==='draft'?' · проект':''),totalLabel(),large);parent.addSpacer(large?4:1);
+  label(parent,examName()+' '+ege.year+(ege.status==='draft'?' · проект':''),totalLabel(),large);parent.addSpacer(large?4:1);
   const r=row(parent),cw=Math.floor((width-2*(pad+1)-gap*(ids.length-1))/ids.length);
   for(const [i,id] of ids.entries()){
     if(i)r.addSpacer(gap);
     const p=r.addStack();p.layoutVertically();p.size=new Size(cw,0);p.spacing=0;
-    const sub=CATALOG[id],info=examInfo(id),d=daysLeft(info.date),score=cfg.scoreById[id]??null;
+    const sub=CATALOG[id],info=examInfo(id),d=daysLeft(info.date),max=scoreMax(id),raw=cfg.scoreById[id],score=validScore(id,raw)?raw:null;
     text(p,sub.short,large&&!four?11:9,C.muted,'medium');
-    const n=row(p);text(n,d>=0?String(d):'—',large?(four?22:26):(four?17:19),C.white,'number');n.addSpacer(2);text(n,d<0?'прошёл':'дн.',four?8:large?11:9,C.muted,'medium');n.addSpacer();
-    text(p,dateLabel(info.date)+(info.oral?' уст.':'')+' / '+(score??'—')+'/'+sub.max,large&&!four?10:8,C.accent,'medium');
-    if(!isPlain()&&sub.max===100){p.addSpacer(1);scoreBar(p,score,large,four);}
+    const n=row(p);text(n,d>=0?String(d):'—',large?(four?22:26):(four?17:19),C.white,'number');n.addSpacer(2);text(n,d<0?'прошёл':info.uncertain?'дн.*':'дн.',four?8:large?11:9,C.muted,'medium');n.addSpacer();
+    text(p,dateLabel(info.date)+(info.oral?' уст.':'')+' / '+(score??'—')+'/'+max,large&&!four?10:8,C.accent,'medium');
+    if(!isPlain()&&id!=='math_basic'){p.addSpacer(1);scoreBar(p,score==null?null:score/max*100,large,four);}
   }
 }
 async function build(family){
@@ -429,8 +458,8 @@ async function build(family){
   w.setPadding(3,9,3,9);w.spacing=0;w.refreshAfterDate=nextWidgetRefresh(lessons);w.url='scriptable:///run?scriptName='+encodeURIComponent(Script.name());
   const screen=Device.screenSize(),sw=Math.min(screen.width,screen.height),total=sw<=375?292:sw<=390?310:322;
   if(family==='small'){
-    const p=section(w,0,0,3);label(p,'ЕГЭ '+ege.year+(ege.status==='draft'?' · проект':''));p.addSpacer(3);
-    for(const id of cfg.selected){const r=row(p);text(r,CATALOG[id].short,10,C.muted,'medium');r.addSpacer();text(r,countdown(examInfo(id).date),cfg.selected.length===4?13:15,C.white,'number');p.addSpacer(3);}
+    const p=section(w,0,0,3);label(p,examName()+' '+ege.year+(ege.status==='draft'?' · проект':''));p.addSpacer(3);
+    for(const id of cfg.selected){const r=row(p);text(r,CATALOG[id].short,10,C.muted,'medium');r.addSpacer();text(r,countdown(examInfo(id).date)+(examInfo(id).uncertain?'*':''),cfg.selected.length===4?13:15,C.white,'number');p.addSpacer(3);}
     p.addSpacer();text(p,marks.note?'МЭШ: '+marks.note:'Оценок сегодня: '+marks.marks.length,9,C.accent,'bold');return w;
   }
   const large=family==='large',pad=large?5:3;
